@@ -8,6 +8,7 @@
     "other": "%Ln marked"
   },
   "All files": "All files",
+  "Archives": "Archives",
   "Can't create a folder in %1.": "Can't create a folder in %1.",
   "Cancel": "Cancel",
   "Cancel extracting": "Cancel extracting",
@@ -25,8 +26,8 @@
   "Move the selection": "Move the selection",
   "Omazip needs bsdtar, from libarchive, and couldn't run it.": "Omazip needs bsdtar, from libarchive, and couldn't run it.",
   "Open": "Open",
-  "Open Zip File": "Open Zip File",
-  "Open a zip file": "Open a zip file",
+  "Open Archive": "Open Archive",
+  "Open an archive": "Open an archive",
   "Open another archive": "Open another archive",
   "Open another…": "Open another…",
   "Open…": "Open…",
@@ -37,9 +38,8 @@
   "Show the extracted folder": "Show the extracted folder",
   "The XDG desktop portal file chooser is not available.": "The XDG desktop portal file chooser is not available.",
   "The portal file picker failed: %1": "The portal file picker failed: %1",
+  "There isn't enough free space in %1.": "There isn't enough free space in %1.",
   "There's no file at %1.": "There's no file at %1.",
   "This archive is empty.": "This archive is empty.",
-  "This isn't an archive Omazip can read.": "This isn't an archive Omazip can read.",
-  "Zip archives": "Zip archives",
-  "There isn't enough free space in %1.": "There isn't enough free space in %1."
+  "This isn't an archive Omazip can read.": "This isn't an archive Omazip can read."
 }

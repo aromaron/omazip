@@ -2,14 +2,15 @@
 
 ![Omazip listing a zip archive](docs/screenshot.png)
 
-Omazip opens a zip archive, lists what's inside, and extracts it into a new
-folder next to it, either everything or only the entries you mark. It never
+Omazip opens an archive, lists what's inside, and extracts it into a new
+folder next to it, either everything or only the entries you mark. It opens
+zip, tar (plain, `.gz`, `.bz2`, `.xz` and `.zst`), 7z and rar archives. It never
 changes the archive and never writes over an existing file or folder. If the
 archive holds one folder at the top, that folder lands next to the archive as
 it is, so a zip of `photos/` doesn't turn into `photos/photos/`.
 
 It follows the Omarchy theme and language, and reads archives with `bsdtar`
-from libarchive.
+from libarchive. Password-protected archives aren't supported yet.
 
 ## Shortcuts
 
@@ -25,6 +26,10 @@ from libarchive.
 | Esc     | Cancel extracting                               |
 | ?       | Show or hide the shortcuts                      |
 | Q       | Quit                                            |
+
+## Install
+
+From the AUR: `omarchy pkg aur add omazip`.
 
 ## Build
 

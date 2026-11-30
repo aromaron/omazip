@@ -107,10 +107,47 @@ QString freeName(const QString &folder, const QString &name) {
     }
 }
 
+namespace {
+
+// Longest first, so ".tar.gz" goes before ".gz" could ever match.
+const QStringList extensions{
+    QStringLiteral(".tar.bz2"), QStringLiteral(".tar.zst"), QStringLiteral(".tar.gz"),
+    QStringLiteral(".tar.xz"), QStringLiteral(".tbz2"), QStringLiteral(".tzst"),
+    QStringLiteral(".tar"), QStringLiteral(".tgz"), QStringLiteral(".txz"),
+    QStringLiteral(".zip"), QStringLiteral(".rar"), QStringLiteral(".7z"),
+};
+
+} // namespace
+
+QStringList mimeTypes() {
+    return {
+        QStringLiteral("application/zip"),
+        QStringLiteral("application/x-zip-compressed"),
+        QStringLiteral("application/x-tar"),
+        QStringLiteral("application/x-compressed-tar"),
+        QStringLiteral("application/x-bzip2-compressed-tar"),
+        QStringLiteral("application/x-xz-compressed-tar"),
+        QStringLiteral("application/x-zstd-compressed-tar"),
+        QStringLiteral("application/x-7z-compressed"),
+        QStringLiteral("application/vnd.rar"),
+    };
+}
+
+QStringList fileGlobs() {
+    QStringList globs;
+    for (const QString &extension : extensions)
+        globs << '*' + extension;
+    return globs;
+}
+
 QString folderNameFor(const QString &archivePath) {
     QString name = QFileInfo(archivePath).fileName();
-    if (name.endsWith(QStringLiteral(".zip"), Qt::CaseInsensitive))
-        name.chop(4);
+    for (const QString &extension : extensions) {
+        if (name.endsWith(extension, Qt::CaseInsensitive)) {
+            name.chop(extension.size());
+            break;
+        }
+    }
     // A file called just ".zip" still needs a folder name.
     return name.isEmpty() ? QStringLiteral("archive") : name;
 }

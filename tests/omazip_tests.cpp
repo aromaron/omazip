@@ -259,6 +259,11 @@ private slots:
         QCOMPARE(Archive::freeName(dir.path(), "photos"), QString("photos (3)"));
         QCOMPARE(Archive::folderNameFor("/x/Photos.ZIP"), QString("Photos"));
         QCOMPARE(Archive::folderNameFor("/x/.zip"), QString("archive"));
+        QCOMPARE(Archive::folderNameFor("/x/site.tar.gz"), QString("site"));
+        QCOMPARE(Archive::folderNameFor("/x/site.TGZ"), QString("site"));
+        QCOMPARE(Archive::folderNameFor("/x/backup.tar.zst"), QString("backup"));
+        QCOMPARE(Archive::folderNameFor("/x/fonts.7z"), QString("fonts"));
+        QCOMPARE(Archive::folderNameFor("/x/notes.txt.gz"), QString("notes.txt.gz"));
     }
 
     void listsAnArchive() {
@@ -303,6 +308,38 @@ private slots:
         QFile zip(dir.path() + "/sample.zip");
         QVERIFY(zip.open(QIODevice::ReadOnly));
         QCOMPARE(zip.readAll(), original);
+    }
+
+    void extractsEveryFormatItOpens() {
+        // Each built by bsdtar from the same files, and extracted all through.
+        const QList<QPair<QString, QStringList>> formats{
+            {"site.tar", {"--format", "ustar"}},
+            {"site.tar.gz", {"--format", "ustar", "-z"}},
+            {"site.tar.bz2", {"--format", "ustar", "-j"}},
+            {"site.tar.xz", {"--format", "ustar", "-J"}},
+            {"site.tar.zst", {"--format", "ustar", "--zstd"}},
+            {"site.7z", {"--format", "7zip"}},
+        };
+        for (const auto &[name, options] : formats) {
+            QTemporaryDir dir;
+            QDir(dir.path()).mkpath("src");
+            write(dir.path() + "/src/index.html", "<p>hi</p>\n");
+            write(dir.path() + "/src/naïve notes.txt", "notes\n");
+            QProcess bsdtar;
+            bsdtar.setWorkingDirectory(dir.path() + "/src");
+            bsdtar.start("bsdtar", options + QStringList{"-cf", dir.path() + '/' + name, "index.html", "naïve notes.txt"});
+            QVERIFY2(bsdtar.waitForFinished() && bsdtar.exitCode() == 0, qPrintable(name));
+
+            TestBackend t;
+            t.backend.open(dir.path() + '/' + name);
+            QTRY_COMPARE(t.backend.state(), Backend::Ready);
+            QCOMPARE(t.backend.fileCount(), 2);
+            QCOMPARE(t.backend.folderName(), QString("site"));
+            t.backend.extractAll();
+            QTRY_COMPARE(t.backend.state(), Backend::Done);
+            QCOMPARE(t.backend.extractedPath(), dir.path() + "/site");
+            QCOMPARE(visible(dir.path() + "/site"), (QStringList{"index.html", "naïve notes.txt"}));
+        }
     }
 
     void aSingleFolderLandsAsItself() {
