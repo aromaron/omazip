@@ -131,7 +131,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
-                        text: qsTr("Open a zip file")
+                        text: qsTr("Open an archive")
                         font.pixelSize: 26
                     }
                     Label {
@@ -413,7 +413,7 @@ ApplicationWindow {
             }
         }
 
-        // A zip dropped anywhere on the window opens.
+        // An archive dropped anywhere on the window opens.
         DropArea {
             anchors.fill: parent
             enabled: backend.state !== Backend.Extracting

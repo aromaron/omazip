@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Omazip
-Comment=Open and extract zip archives
-Comment[da]=Åbn og udpak zip-arkiver
+Comment=Open and extract zip, tar, 7z and rar archives
+Comment[da]=Åbn og udpak zip-, tar-, 7z- og rar-arkiver
 Exec=omazip %f
 Icon=omazip
 Terminal=false
 Categories=Utility;Archiving;Compression;
-MimeType=application/zip;application/x-zip-compressed;
-Keywords=zip;unzip;archive;extract;
+MimeType=application/zip;application/x-zip-compressed;application/x-tar;application/x-compressed-tar;application/x-bzip2-compressed-tar;application/x-xz-compressed-tar;application/x-zstd-compressed-tar;application/x-7z-compressed;application/vnd.rar;
+Keywords=zip;unzip;tar;7z;rar;archive;extract;
 StartupWMClass=omazip

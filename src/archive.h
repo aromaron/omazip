@@ -24,7 +24,13 @@ QString exactPattern(const QString &path);
 // `name`, or `name (2)`, `name (3)`, … whichever doesn't exist yet in `folder`.
 QString freeName(const QString &folder, const QString &name);
 
-// The folder name an archive extracts into: its file name without `.zip`.
+// The archive types Omazip opens, by MIME type and by file name, for the
+// file picker. share/omazip.desktop lists the same MIME types.
+QStringList mimeTypes();
+QStringList fileGlobs();
+
+// The folder name an archive extracts into: its file name without its
+// archive extension (`.zip`, `.tar.gz`, `.7z`, …).
 QString folderNameFor(const QString &archivePath);
 
 } // namespace Archive

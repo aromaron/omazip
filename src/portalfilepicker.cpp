@@ -3,6 +3,8 @@
 
 #include "portalfilepicker.h"
 
+#include "archive.h"
+
 #include <QDBusConnection>
 #include <QDBusArgument>
 #include <QDBusInterface>
@@ -69,19 +71,18 @@ void registerPortalFilterTypes() {
     Q_UNUSED(registered);
 }
 
-PortalFileFilter zipFilter() {
-    return {
-        PortalFilePicker::tr("Zip archives"),
-        {
-            {1, QStringLiteral("application/zip")},
-            {0, QStringLiteral("*.zip")},
-        },
-    };
+PortalFileFilter archiveFilter() {
+    PortalFileFilter filter{PortalFilePicker::tr("Archives"), {}};
+    for (const QString &mime : Archive::mimeTypes())
+        filter.rules.append({1, mime});
+    for (const QString &glob : Archive::fileGlobs())
+        filter.rules.append({0, glob});
+    return filter;
 }
 
-PortalFileFilters zipFilters() {
+PortalFileFilters archiveFilters() {
     return {
-        zipFilter(),
+        archiveFilter(),
         {PortalFilePicker::tr("All files"), {{0, QStringLiteral("*")}}},
     };
 }
@@ -116,10 +117,10 @@ void PortalFilePicker::openArchive() {
     options.insert(QStringLiteral("modal"), true);
     options.insert(QStringLiteral("multiple"), false);
     options.insert(QStringLiteral("current_folder"), portalPathBytes(openFolder()));
-    options.insert(QStringLiteral("filters"), QVariant::fromValue(zipFilters()));
-    options.insert(QStringLiteral("current_filter"), QVariant::fromValue(zipFilter()));
+    options.insert(QStringLiteral("filters"), QVariant::fromValue(archiveFilters()));
+    options.insert(QStringLiteral("current_filter"), QVariant::fromValue(archiveFilter()));
 
-    requestFile(QStringLiteral("OpenFile"), tr("Open Zip File"), options, Action::Open);
+    requestFile(QStringLiteral("OpenFile"), tr("Open Archive"), options, Action::Open);
 }
 
 bool PortalFilePicker::connectToRequestPath(const QString &path) {
