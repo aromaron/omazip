@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Omazip
+Comment=Open and extract zip archives
+Comment[da]=Åbn og udpak zip-arkiver
+Exec=omazip %f
+Icon=omazip
+Terminal=false
+Categories=Utility;Archiving;Compression;
+MimeType=application/zip;application/x-zip-compressed;
+Keywords=zip;unzip;archive;extract;
+StartupWMClass=omazip
