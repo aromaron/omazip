@@ -5,6 +5,46 @@
 
 namespace Archive {
 
+namespace {
+
+// bsdtar's listing escapes what it can't print: a backslash as "\\", control
+// characters as "\n", "\t" and the like, and anything else as "\" and three
+// octal digits per byte. The name it matches when extracting is the raw one.
+QString unescape(const QString &listed) {
+    const QByteArray in = listed.toUtf8();
+    QByteArray out;
+    out.reserve(in.size());
+    for (qsizetype i = 0; i < in.size(); ++i) {
+        if (in[i] != '\\' || i + 1 >= in.size()) {
+            out += in[i];
+            continue;
+        }
+        const char next = in[i + 1];
+        const char *simple = "\\\\a\ab\bf\fn\nr\rt\tv\v";
+        bool done = false;
+        for (const char *p = simple; *p; p += 2) {
+            if (next == p[0]) {
+                out += p[1];
+                ++i;
+                done = true;
+                break;
+            }
+        }
+        if (done)
+            continue;
+        auto octal = [](char c) { return c >= '0' && c <= '7'; };
+        if (i + 3 < in.size() && octal(in[i + 1]) && octal(in[i + 2]) && octal(in[i + 3])) {
+            out += char(((in[i + 1] - '0') << 6) | ((in[i + 2] - '0') << 3) | (in[i + 3] - '0'));
+            i += 3;
+            continue;
+        }
+        out += in[i];
+    }
+    return QString::fromUtf8(out);
+}
+
+} // namespace
+
 QList<Entry> parseListing(const QString &output) {
     // mode, links, owner, group, size, month day time-or-year, name.
     static const QRegularExpression line(
@@ -21,11 +61,14 @@ QList<Entry> parseListing(const QString &output) {
             const qsizetype arrow = path.lastIndexOf(QStringLiteral(" -> "));
             if (arrow > 0)
                 path.truncate(arrow);
-        } else if (mode.startsWith('h') || path.contains(QStringLiteral(" link to "))) {
+        } else if (mode.startsWith('h')) {
+            // Only a hard link's line ends in " link to <target>"; an ordinary
+            // file may have those words in its name.
             const qsizetype link = path.lastIndexOf(QStringLiteral(" link to "));
             if (link > 0)
                 path.truncate(link);
         }
+        path = unescape(path);
         Entry entry;
         entry.isDir = mode.startsWith('d') || path.endsWith('/');
         while (path.endsWith('/'))

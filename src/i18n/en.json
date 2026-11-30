@@ -40,5 +40,6 @@
   "There's no file at %1.": "There's no file at %1.",
   "This archive is empty.": "This archive is empty.",
   "This isn't an archive Omazip can read.": "This isn't an archive Omazip can read.",
-  "Zip archives": "Zip archives"
+  "Zip archives": "Zip archives",
+  "There isn't enough free space in %1.": "There isn't enough free space in %1."
 }

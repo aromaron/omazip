@@ -50,6 +50,8 @@ ApplicationWindow {
             return qsTr("This isn't an archive Omazip can read.")
         case Backend.FolderReadOnly:
             return qsTr("Can't create a folder in %1.").arg(backend.detail)
+        case Backend.NoSpace:
+            return qsTr("There isn't enough free space in %1.").arg(backend.detail)
         case Backend.ExtractFailed:
             return qsTr("Extraction failed, so nothing was written.")
         case Backend.PickerFailed:
@@ -171,6 +173,7 @@ ApplicationWindow {
 
                         Label {
                             objectName: "archiveName"
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: backend.archiveName
                             font.pixelSize: 22
@@ -263,6 +266,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     Layout.leftMargin: Math.min(row.depth, 8) * 18
                                     text: row.isDir ? row.name + "/" : row.name
+                                    textFormat: Text.PlainText
                                     font.bold: row.isDir
                                     color: row.isDir ? theme.accent : theme.foreground
                                     elide: Text.ElideMiddle
@@ -308,6 +312,7 @@ ApplicationWindow {
 
                                 Label {
                                     objectName: "status"
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     elide: Text.ElideMiddle
                                     color: backend.problem !== Backend.NoProblem ? (theme.colors.red || theme.foreground)
@@ -332,6 +337,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     visible: text !== ""
                                     text: win.problemDetail
+                                    textFormat: Text.PlainText
                                     color: win.muted
                                     font.pixelSize: 12
                                     elide: Text.ElideRight
@@ -379,6 +385,7 @@ ApplicationWindow {
 
                     Label {
                         objectName: "problem"
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
@@ -392,6 +399,7 @@ ApplicationWindow {
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
                         text: win.problemDetail
+                        textFormat: Text.PlainText
                         color: win.muted
                     }
                     BarButton {

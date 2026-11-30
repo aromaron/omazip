@@ -1,10 +1,14 @@
 #include "backend.h"
 
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
 #include <QQmlEngine>
 #include <QRandomGenerator>
+#include <QStorageInfo>
 
 #include "portalfilepicker.h"
 
@@ -27,6 +31,25 @@ QProcess *startTool(QObject *parent, const QString &program, const QStringList &
     return process;
 }
 
+// Asks the file manager to show `item` selected in `folder`, and opens just
+// the folder when no file manager answers.
+void showInFileManager(const QString &folder, const QString &item) {
+    if (item.isEmpty()) {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+        return;
+    }
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("/org/freedesktop/FileManager1"),
+        QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("ShowItems"));
+    call << QStringList{QUrl::fromLocalFile(item).toString()} << QString();
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call));
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, watcher, [folder](QDBusPendingCallWatcher *w) {
+        if (w->isError())
+            QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+        w->deleteLater();
+    });
+}
+
 } // namespace
 
 void registerQmlTypes() {
@@ -38,7 +61,7 @@ Backend::Backend(QObject *parent) : Backend(new PortalFilePicker(), QStringLiter
 
 Backend::Backend(FilePicker *picker, const QString &bsdtar, QObject *parent)
     : QObject(parent), m_picker(picker), m_bsdtar(bsdtar),
-      m_reveal([](const QString &path) { QDesktopServices::openUrl(QUrl::fromLocalFile(path)); }) {
+      m_reveal(showInFileManager) {
     m_picker->setParent(this);
     connect(m_picker, &FilePicker::openSelected, this, [this](const QUrl &url) { open(url.toString()); });
     connect(m_picker, &FilePicker::failed, this,
@@ -150,6 +173,20 @@ void Backend::extractMarked(int currentRow) {
 
 void Backend::extract(const QStringList &paths) {
     const QString folder = QFileInfo(m_archivePath).absolutePath();
+    // The listing says how much will be written; a full disk is better said
+    // up front than found halfway through.
+    qint64 needed = 0;
+    for (const Archive::Entry &entry : m_entries.entries()) {
+        bool wanted = paths.isEmpty();
+        for (const QString &path : paths)
+            wanted = wanted || entry.path == path || entry.path.startsWith(path + '/');
+        needed += wanted ? entry.size : 0;
+    }
+    const QStorageInfo storage(folder);
+    if (storage.isValid() && storage.bytesAvailable() >= 0 && needed > storage.bytesAvailable()) {
+        setState(Failed, NoSpace, folder);
+        return;
+    }
     // Hidden, and named so it can't collide with anything the user has; mkdir
     // (unlike QTemporaryDir) leaves it with the umask's usual permissions.
     const QString staging = folder + QStringLiteral("/.omazip-%1").arg(QRandomGenerator::global()->generate(), 8, 16, QChar('0'));
@@ -163,6 +200,10 @@ void Backend::extract(const QStringList &paths) {
     setState(Extracting);
 
     QStringList arguments{QStringLiteral("-xf"), m_archivePath, QStringLiteral("-C"), staging};
+    // Names come from the archive. Without "--", one called "-P" would be read
+    // as an option, switching off bsdtar's refusal of "../" and absolute paths.
+    if (!paths.isEmpty())
+        arguments << QStringLiteral("--");
     for (const QString &path : paths)
         arguments << Archive::exactPattern(path);
     QProcess *process = startTool(this, m_bsdtar, arguments);
@@ -222,7 +263,18 @@ void Backend::finishExtraction(int exitCode, QProcess::ExitStatus status) {
     m_extractedPath = target;
     m_busy.reset();
     setState(Done);
-    m_reveal(target);
+    show(target);
+}
+
+void Backend::show(const QString &path) {
+    // Only a real folder is opened. A file, or a link the archive chose, is
+    // shown in its folder instead: opening it would run its default app on
+    // content the archive's author picked, without the user asking.
+    const QFileInfo info(path);
+    if (info.isDir() && !info.isSymLink())
+        m_reveal(path, QString());
+    else
+        m_reveal(info.absolutePath(), path);
 }
 
 void Backend::cancel() {
@@ -234,8 +286,9 @@ void Backend::cancel() {
 }
 
 void Backend::reveal() {
-    if (!m_extractedPath.isEmpty() && QFileInfo::exists(m_extractedPath))
-        m_reveal(m_extractedPath);
+    const QFileInfo info(m_extractedPath);
+    if (!m_extractedPath.isEmpty() && (info.exists() || info.isSymLink()))
+        show(m_extractedPath);
 }
 
 void Backend::dismiss() {

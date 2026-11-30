@@ -201,7 +201,11 @@ struct TestBackend {
     Backend backend{picker, "bsdtar"};
     QStringList revealed;
     TestBackend() {
-        backend.setRevealer([this](const QString &path) { revealed << path; });
+        // A folder opened is recorded as itself; an item shown in its folder
+        // as "select " and its path.
+        backend.setRevealer([this](const QString &folder, const QString &item) {
+            revealed << (item.isEmpty() ? folder : "select " + item);
+        });
     }
 };
 
@@ -223,8 +227,11 @@ private slots:
             "-rw-r--r--  0 1000   1000       12 Nov 30 11:08 docs/naïve notes.txt\n"
             "-rw-r--r--  0 0      0        1024 Jan  1  2020 a  b.txt\n"
             "lrwxrwxrwx  0 0      0           0 Jan  1  2020 link -> a  b.txt\n"
+            "-rw-r--r--  0 0      0           3 Jan  1  2020 a link to b.txt\n"
+            "hrw-r--r--  0 0      0           0 Jan  1  2020 hard link to a  b.txt\n"
+            "-rw-r--r--  0 0      0           1 Jan  1  2020 back\\\\slash\\nnew\\tline\\033.txt\n"
             "bsdtar: something to ignore\n");
-        QCOMPARE(entries.size(), 4);
+        QCOMPARE(entries.size(), 7);
         QCOMPARE(entries[0].path, QString("docs"));
         QVERIFY(entries[0].isDir);
         QCOMPARE(entries[1].path, QString("docs/naïve notes.txt"));
@@ -232,6 +239,11 @@ private slots:
         QCOMPARE(entries[2].path, QString("a  b.txt"));
         QCOMPARE(entries[2].size, 1024);
         QCOMPARE(entries[3].path, QString("link"));
+        // Only a hard link's line names a target; a file may say "link to".
+        QCOMPARE(entries[4].path, QString("a link to b.txt"));
+        QCOMPARE(entries[5].path, QString("hard"));
+        // The listing's escapes are undone, so the name matches on extraction.
+        QCOMPARE(entries[6].path, QString("back\\slash\nnew\tline\x1b.txt"));
     }
 
     void patternsMatchOnlyThemselves() {
@@ -337,6 +349,71 @@ private slots:
         t.backend.extractMarked(row("a1.txt"));
         QTRY_COMPARE(t.backend.state(), Backend::Done);
         QCOMPARE(t.backend.extractedPath(), dir.path() + "/a1.txt");
+        // A file is shown in its folder, never opened in its default app.
+        QCOMPARE(t.revealed.last(), "select " + dir.path() + "/a1.txt");
+    }
+
+    void namesNeverBecomeOptions() {
+        // "-P", read as an option, would let "../evil" land outside.
+        QTemporaryDir dir;
+        QDir(dir.path()).mkpath("src");
+        write(dir.path() + "/src/minusP", "p");
+        write(dir.path() + "/src/evil", "x");
+        QVERIFY(makeZip(dir.path(), "evil.zip", {"minusP", "evil"},
+                        {"-s", ",^minusP$,-P,", "-s", ",^evil$,../evil,"}));
+        QDir(dir.path()).mkpath("inner");
+        QVERIFY(QFile::rename(dir.path() + "/evil.zip", dir.path() + "/inner/evil.zip"));
+
+        TestBackend t;
+        t.backend.open(dir.path() + "/inner/evil.zip");
+        QTRY_COMPARE(t.backend.state(), Backend::Ready);
+        EntryModel *entries = t.backend.entries();
+        QCOMPARE(entries->pathAt(0), QString("-P"));
+
+        // Nothing marked, "-P" selected: that entry alone, as a file.
+        t.backend.extractMarked(0);
+        QTRY_COMPARE(t.backend.state(), Backend::Done);
+        QCOMPARE(t.backend.extractedPath(), dir.path() + "/inner/-P");
+        QVERIFY(!QFileInfo::exists(dir.path() + "/evil"));
+
+        // Everything marked: "../evil" is refused, and nothing is written.
+        entries->setAllMarked(true);
+        t.backend.extractMarked(-1);
+        QTRY_COMPARE(t.backend.state(), Backend::Failed);
+        QCOMPARE(t.backend.problem(), Backend::ExtractFailed);
+        QVERIFY(!QFileInfo::exists(dir.path() + "/evil"));
+        QCOMPARE(visible(dir.path() + "/inner"), (QStringList{"-P", "evil.zip"}));
+    }
+
+    void aLinkIsShownNotOpened() {
+        QTemporaryDir dir;
+        QDir(dir.path()).mkpath("src/real");
+        QVERIFY(QFile::link("real", dir.path() + "/src/alias"));
+        QVERIFY(makeZip(dir.path(), "link.zip", {"alias"}));
+        TestBackend t;
+        t.backend.open(dir.path() + "/link.zip");
+        QTRY_COMPARE(t.backend.state(), Backend::Ready);
+        t.backend.extractAll();
+        QTRY_COMPARE(t.backend.state(), Backend::Done);
+        QCOMPARE(t.revealed, QStringList{"select " + dir.path() + "/alias"});
+    }
+
+    void refusesWhatWontFit() {
+        // A fake bsdtar whose listing claims an exabyte.
+        QTemporaryDir dir;
+        const QString tool = dir.path() + "/bsdtar";
+        write(tool, "#!/bin/sh\n"
+                    "echo '-rw-r--r--  0 0      0  1000000000000000000 Jan  1  2020 huge.bin'\n");
+        QVERIFY(QFile::setPermissions(tool, QFile::permissions(tool) | QFile::ExeOwner));
+        write(dir.path() + "/huge.zip", "");
+        Backend backend(new FakePicker, tool);
+        backend.setRevealer([](const QString &, const QString &) {});
+        backend.open(dir.path() + "/huge.zip");
+        QTRY_COMPARE(backend.state(), Backend::Ready);
+        backend.extractAll();
+        QCOMPARE(backend.state(), Backend::Failed);
+        QCOMPARE(backend.problem(), Backend::NoSpace);
+        QCOMPARE(visible(dir.path()), (QStringList{"bsdtar", "huge.zip"}));
     }
 
     void refusesNamesThatReachOutside() {

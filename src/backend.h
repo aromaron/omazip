@@ -39,7 +39,7 @@ public:
     Q_ENUM(State)
     // What went wrong, so the window can say it in the user's language; the
     // detail is the tool's own words, which can't be translated.
-    enum Problem { NoProblem, ToolMissing, NotFound, Unreadable, FolderReadOnly, ExtractFailed, PickerFailed };
+    enum Problem { NoProblem, ToolMissing, NotFound, Unreadable, FolderReadOnly, NoSpace, ExtractFailed, PickerFailed };
     Q_ENUM(Problem)
 
     explicit Backend(QObject *parent = nullptr);
@@ -59,8 +59,10 @@ public:
     Problem problem() const { return m_problem; }
     QString detail() const { return m_detail; }
 
-    // What opens a finished folder; tests replace it so no file manager pops up.
-    void setRevealer(std::function<void(const QString &)> revealer) { m_reveal = std::move(revealer); }
+    // What shows the result: `folder` opened, with `item` selected in it when
+    // the result is a file. Tests replace it so no file manager pops up.
+    using Revealer = std::function<void(const QString &folder, const QString &item)>;
+    void setRevealer(Revealer revealer) { m_reveal = std::move(revealer); }
 
     Q_INVOKABLE void open(const QString &pathOrUrl);
     Q_INVOKABLE void pickArchive();
@@ -85,7 +87,9 @@ private:
 
     FilePicker *m_picker;
     QString m_bsdtar;
-    std::function<void(const QString &)> m_reveal;
+    void show(const QString &path);
+
+    Revealer m_reveal;
 
     State m_state = Empty;
     Problem m_problem = NoProblem;

@@ -40,5 +40,6 @@
   "There's no file at %1.": "Der er ingen fil i %1.",
   "This archive is empty.": "Dette arkiv er tomt.",
   "This isn't an archive Omazip can read.": "Dette er ikke et arkiv, Omazip kan læse.",
-  "Zip archives": "Zip-arkiver"
+  "Zip archives": "Zip-arkiver",
+  "There isn't enough free space in %1.": "Der er ikke nok ledig plads i %1."
 }
