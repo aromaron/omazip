@@ -29,7 +29,8 @@ from libarchive. Password-protected archives aren't supported yet.
 
 ## Install
 
-From the AUR: `omarchy pkg aur add omazip`.
+Build it from source, as below. The last step installs it for your user, so
+Omazip shows up in the app launcher. An AUR package is on its way.
 
 ## Build
 
